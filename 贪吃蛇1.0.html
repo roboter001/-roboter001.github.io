@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>贪吃蛇 1.0</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #0f0f1a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100dvh;
+    font-family: 'Segoe UI', sans-serif;
+    color: #fff;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .game-container {
+    background: #1a1a2e;
+    padding: 16px 16px 20px;
+    border-radius: 20px;
+    box-shadow: 0 0 60px rgba(100,100,255,0.15);
+    text-align: center;
+    width: min(100vw - 16px, 480px);
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    font-size: 20px;
+    background: linear-gradient(135deg, #ff6b6b, #ffd93d, #6bcbff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0 4px 8px;
+    flex-shrink: 0;
+  }
+  .score {
+    font-size: 16px;
+    font-weight: bold;
+  }
+  .score-p1 { color: #ff6b6b; }
+  .score-ai { color: #4ade80; }
+  .status {
+    font-size: 13px;
+    color: #ffd93d;
+    min-height: 20px;
+    flex-shrink: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1/1;
+    max-width: 420px;
+    border-radius: 12px;
+    background: #111122;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+    flex-shrink: 0;
+  }
+
+  /* ── D-Pad ── */
+  .dpad {
+    display: grid;
+    grid-template-columns: 72px 72px 72px;
+    grid-template-rows: 72px 72px;
+    gap: 4px;
+    margin: 12px 0 8px;
+    flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .dpad-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    border: 2px solid #333366;
+    background: #222244;
+    color: #ccccee;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 0.08s;
+  }
+  .dpad-btn:active,
+  .dpad-btn.active {
+    background: #4444aa;
+    border-color: #6666cc;
+  }
+  .dpad-up    { grid-column: 2; grid-row: 1; }
+  .dpad-left  { grid-column: 1; grid-row: 2; }
+  .dpad-down  { grid-column: 2; grid-row: 2; }
+  .dpad-right { grid-column: 3; grid-row: 2; }
+
+  /* ── Speed Row ── */
+  .speed-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 4px 0 2px;
+    font-size: 12px;
+    color: #8888bb;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .speed-row input[type="range"] {
+    flex: 1;
+    max-width: 140px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #2a2a44;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  .speed-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffd93d;
+    cursor: pointer;
+    border: none;
+  }
+  .speed-row input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffd93d;
+    cursor: pointer;
+    border: none;
+  }
+  .speed-row .speed-label { width: 36px; text-align: left; }
+  .speed-row .speed-val { width: 50px; text-align: right; color: #ffd93d; font-weight: bold; }
+
+  /* ── Bottom Row ── */
+  .bottom-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .difficulty-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #8888aa;
+  }
+  .difficulty-group select {
+    background: #222244;
+    color: #ddd;
+    border: 1px solid #444466;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 13px;
+    outline: none;
+  }
+  .ctrl-btn {
+    background: #ffd93d;
+    border: none;
+    color: #1a1a2e;
+    font-weight: bold;
+    font-size: 13px;
+    padding: 6px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .ctrl-btn:active { transform: scale(0.95); }
+
+  .hint {
+    font-size: 11px;
+    color: #555577;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="game-container">
+  <h1>🐍 贪吃蛇 1.0</h1>
+
+  <div class="top-bar">
+    <span class="score score-p1">🔴 你: <span id="score1">0</span></span>
+    <span class="status" id="status">点击开始</span>
+    <span class="score score-ai">🤖 AI: <span id="score2">0</span></span>
+  </div>
+
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+  <!-- D-Pad -->
+  <div class="dpad" id="dpad">
+    <div class="dpad-btn dpad-up"    data-dir="up">▲</div>
+    <div class="dpad-btn dpad-left"  data-dir="left">◀</div>
+    <div class="dpad-btn dpad-down"  data-dir="down">▼</div>
+    <div class="dpad-btn dpad-right" data-dir="right">▶</div>
+  </div>
+
+  <div class="speed-row">
+    <span class="speed-label">🐢</span>
+    <input type="range" id="speedSlider" min="1" max="10" value="5" step="1">
+    <span class="speed-val" id="speedDisplay">普通</span>
+  </div>
+
+  <div class="bottom-row">
+    <div class="difficulty-group">
+      <span>AI 难度</span>
+      <select id="difficultySelect">
+        <option value="easy">😌 简单</option>
+        <option value="medium" selected>🤔 中等</option>
+        <option value="hard">😈 困难</option>
+      </select>
+    </div>
+    <button class="ctrl-btn" id="restartBtn">🔄 重开</button>
+  </div>
+  <div class="hint">点击画布 / 空格键 暂停</div>
+</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const score1El = document.getElementById('score1');
+  const score2El = document.getElementById('score2');
+  const statusEl = document.getElementById('status');
+  const diffSelect = document.getElementById('difficultySelect');
+
+  const GRID = 16;
+  const SIZE = canvas.width / GRID;
+
+  // ---- Difficulty Config ----
+  function getDifficultyConfig() {
+    const val = diffSelect.value;
+    switch (val) {
+      case 'easy':   return { optimalChance: 0.35, avoidBody: false, name: '简单' };
+      case 'medium': return { optimalChance: 0.80, avoidBody: true,  name: '中等' };
+      case 'hard':   return { optimalChance: 1.00, avoidBody: true,  name: '困难' };
+    }
+  }
+
+  // ---- Speed ----
+  const SPEED_MAP = [350, 280, 220, 170, 130, 100, 80, 65, 50, 40];
+  const SPEED_LABELS = ['极慢', '很慢', '慢速', '偏慢', '普通', '偏快', '快速', '很快', '极快', '闪电'];
+  let currentInterval = 130;
+
+  // ---- Game State ----
+  let gameLoop = null;
+  let running = false;
+  let gameOver = false;
+
+  // ---- Snakes ----
+  function createSnake(startX, startY, dir) {
+    return {
+      body: [{x: startX, y: startY}],
+      dir: dir,
+      nextDir: dir,
+      alive: true,
+      score: 0,
+      tailGrow: 0,
+    };
+  }
+
+  let player, ai;
+  let food = { x: 8, y: 4 };
+
+  // ---- Game Functions ----
+  function resetGame() {
+    player = createSnake(4, 8, 'right');
+    ai = createSnake(11, 8, 'left');
+    gameOver = false;
+    running = true;
+    statusEl.textContent = '游戏中';
+    spawnFood();
+    if (gameLoop) {
+      clearInterval(gameLoop);
+    }
+    gameLoop = setInterval(update, currentInterval);
+    draw();
+  }
+
+  function endGame() {
+    running = false;
+    gameOver = true;
+    if (gameLoop) {
+      clearInterval(gameLoop);
+      gameLoop = null;
+    }
+  }
+
+  function spawnFood() {
+    const occupied = new Set();
+    const allSnakes = [player, ai];
+    allSnakes.forEach(s => s.body.forEach(b => occupied.add(`${b.x},${b.y}`)));
+
+    const free = [];
+    for (let x = 0; x < GRID; x++) {
+      for (let y = 0; y < GRID; y++) {
+        if (!occupied.has(`${x},${y}`)) free.push({x, y});
+      }
+    }
+    if (free.length === 0) return;
+    const f = free[Math.floor(Math.random() * free.length)];
+    food = f;
+  }
+
+  // ---- Input (Keyboard + D-Pad) ----
+  function handleDirection(snake, dir) {
+    if (gameOver || !snake) return;
+    const opposites = { up: 'down', down: 'up', left: 'right', right: 'left' };
+    if (dir !== opposites[snake.dir]) {
+      snake.nextDir = dir;
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const key = e.key;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(key)) {
+      e.preventDefault();
+    }
+    if (key === 'ArrowUp') handleDirection(player, 'up');
+    else if (key === 'ArrowDown') handleDirection(player, 'down');
+    else if (key === 'ArrowLeft') handleDirection(player, 'left');
+    else if (key === 'ArrowRight') handleDirection(player, 'right');
+    else if (key === ' ') togglePause();
+  });
+
+  // D-Pad touch / click
+  document.querySelectorAll('.dpad-btn').forEach(btn => {
+    function act(e) {
+      e.preventDefault();
+      handleDirection(player, btn.dataset.dir);
+    }
+    btn.addEventListener('touchstart', act, { passive: false });
+    btn.addEventListener('mousedown', act);
+
+    // visual feedback
+    btn.addEventListener('touchstart', () => btn.classList.add('active'), { passive: true });
+    btn.addEventListener('touchend', () => btn.classList.remove('active'));
+    btn.addEventListener('touchcancel', () => btn.classList.remove('active'));
+    btn.addEventListener('mouseup', () => btn.classList.remove('active'));
+    btn.addEventListener('mouseleave', () => btn.classList.remove('active'));
+  });
+
+  // Canvas click = pause toggle
+  canvas.addEventListener('click', togglePause);
+
+  // Restart
+  document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+  function togglePause() {
+    if (gameOver) {
+      resetGame();
+      return;
+    }
+    running = !running;
+    statusEl.textContent = running ? '游戏中' : '⏸ 已暂停';
+  }
+
+  difficultySelect.addEventListener('change', () => {
+    if (!gameOver && running) return; // don't change mid-game
+    // changes take effect on next spawn
+  });
+
+  // ---- Speed Control ----
+  const speedSlider = document.getElementById('speedSlider');
+  const speedDisplay = document.getElementById('speedDisplay');
+
+  function applySpeed(level) {
+    const idx = level - 1;
+    currentInterval = SPEED_MAP[idx];
+    speedDisplay.textContent = SPEED_LABELS[idx];
+    if (gameLoop) {
+      clearInterval(gameLoop);
+      gameLoop = setInterval(update, currentInterval);
+    }
+  }
+
+  speedSlider.addEventListener('input', () => {
+    applySpeed(parseInt(speedSlider.value));
+  });
+
+  // ---- AI Logic ----
+  function decideAIMove(aiSnake) {
+    if (!aiSnake.alive) return;
+    const cfg = getDifficultyConfig();
+    const head = aiSnake.body[0];
+    const occupied = new Set();
+
+    [player, ai].forEach(s => {
+      if (!s.alive) return;
+      for (let i = 0; i < s.body.length; i++) {
+        if (s === aiSnake && i === s.body.length - 1) continue;
+        occupied.add(`${s.body[i].x},${s.body[i].y}`);
+      }
+    });
+
+    const dirs = ['up', 'down', 'left', 'right'];
+    const opposites = { up: 'down', down: 'up', left: 'right', right: 'left' };
+    const deltas = { up: {x:0,y:-1}, down: {x:0,y:1}, left: {x:-1,y:0}, right: {x:1,y:0} };
+
+    // Collect safe directions and optimal direction
+    const safeDirs = [];
+    let bestDir = aiSnake.dir;
+    let bestDist = Infinity;
+
+    for (const d of dirs) {
+      if (d === opposites[aiSnake.dir]) continue;
+      const nx = head.x + deltas[d].x;
+      const ny = head.y + deltas[d].y;
+
+      // Wall check
+      if (nx < 0 || nx >= GRID || ny < 0 || ny >= GRID) continue;
+
+      // Body check (only if difficulty requires it)
+      if (cfg.avoidBody && occupied.has(`${nx},${ny}`)) continue;
+
+      safeDirs.push(d);
+      const dist = Math.abs(nx - food.x) + Math.abs(ny - food.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDir = d;
+      }
+    }
+
+    if (safeDirs.length === 0) {
+      // Nowhere safe — try any dir (will probably die)
+      for (const d of dirs) {
+        if (d === opposites[aiSnake.dir]) continue;
+        const nx = head.x + deltas[d].x;
+        const ny = head.y + deltas[d].y;
+        if (nx < 0 || nx >= GRID || ny < 0 || ny >= GRID) continue;
+        safeDirs.push(d);
+      }
+      if (safeDirs.length === 0) return; // completely trapped
+      // Pick any
+      aiSnake.nextDir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
+      return;
+    }
+
+    // Decide: optimal or random?
+    if (Math.random() < cfg.optimalChance) {
+      // optimal move
+      aiSnake.nextDir = bestDir;
+    } else {
+      // random safe move (with randomness bias towards food for medium+)
+      if (cfg.optimalChance > 0.5) {
+        // Weighted: 50% chance among all safe, 50% pick second-best
+        if (Math.random() < 0.5) {
+          aiSnake.nextDir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
+        } else {
+          // second best
+          let secondBest = safeDirs[0];
+          let secondDist = Infinity;
+          for (const d of safeDirs) {
+            const nx = head.x + deltas[d].x;
+            const ny = head.y + deltas[d].y;
+            const dist = Math.abs(nx - food.x) + Math.abs(ny - food.y);
+            if (dist < secondDist && d !== bestDir) {
+              secondDist = dist;
+              secondBest = d;
+            }
+          }
+          aiSnake.nextDir = secondBest;
+        }
+      } else {
+        aiSnake.nextDir = safeDirs[Math.floor(Math.random() * safeDirs.length)];
+      }
+    }
+  }
+
+  // ---- Game Update ----
+  function update() {
+    if (!running || gameOver) return;
+
+    // AI move
+    decideAIMove(ai);
+
+    // Apply
+    player.dir = player.nextDir;
+    ai.dir = ai.nextDir;
+
+    const snakes = [player, ai];
+
+    snakes.forEach(moveSnake);
+    snakes.forEach(checkFood);
+    checkCollisions();
+
+    score1El.textContent = player.score;
+    score2El.textContent = ai.score;
+
+    draw();
+  }
+
+  function moveSnake(snake) {
+    if (!snake.alive) return;
+    const head = snake.body[0];
+    const newHead = { ...head };
+    switch (snake.dir) {
+      case 'up':    newHead.y--; break;
+      case 'down':  newHead.y++; break;
+      case 'left':  newHead.x--; break;
+      case 'right': newHead.x++; break;
+    }
+    snake.body.unshift(newHead);
+    if (snake.tailGrow > 0) {
+      snake.tailGrow--;
+    } else {
+      snake.body.pop();
+    }
+  }
+
+  function checkFood(snake) {
+    if (!snake.alive) return;
+    const head = snake.body[0];
+    if (head.x === food.x && head.y === food.y) {
+      snake.score++;
+      snake.tailGrow += 3;
+      spawnFood();
+    }
+  }
+
+  function checkCollisions() {
+    // Wall & self
+    for (const s of [player, ai]) {
+      if (!s.alive) continue;
+      const head = s.body[0];
+      if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID) {
+        s.alive = false;
+        continue;
+      }
+      for (let i = 1; i < s.body.length; i++) {
+        if (head.x === s.body[i].x && head.y === s.body[i].y) {
+          s.alive = false;
+          break;
+        }
+      }
+    }
+
+    // Cross collision
+    const pHead = player.body[0];
+    const aHead = ai.body[0];
+
+    if (player.alive) {
+      for (let k = 0; k < ai.body.length; k++) {
+        if (pHead.x === ai.body[k].x && pHead.y === ai.body[k].y) {
+          if (k === 0 && ai.alive) { player.alive = false; ai.alive = false; }
+          else { player.alive = false; }
+          break;
+        }
+      }
+    }
+    if (ai.alive) {
+      for (let k = 0; k < player.body.length; k++) {
+        if (aHead.x === player.body[k].x && aHead.y === player.body[k].y) {
+          if (k === 0 && player.alive) { ai.alive = false; player.alive = false; }
+          else { ai.alive = false; }
+          break;
+        }
+      }
+    }
+
+    // Game over?
+    if (!player.alive || !ai.alive) {
+      running = false;
+      gameOver = true;
+      if (gameLoop) { clearInterval(gameLoop); gameLoop = null; }
+
+      if (!player.alive && !ai.alive) {
+        statusEl.textContent = '💥 同归于尽！点画布重开';
+      } else if (!player.alive) {
+        statusEl.textContent = '🤖 AI 赢了！点画布重开';
+      } else {
+        statusEl.textContent = '🎉 你赢了！点画布重开';
+      }
+    }
+  }
+
+  // ---- Drawing ----
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Grid
+    ctx.strokeStyle = '#1a1a30';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i <= GRID; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * SIZE, 0);
+      ctx.lineTo(i * SIZE, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * SIZE);
+      ctx.lineTo(canvas.width, i * SIZE);
+      ctx.stroke();
+    }
+
+    // Food
+    ctx.shadowColor = '#ffd93d';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#ffd93d';
+    const fx = food.x * SIZE, fy = food.y * SIZE;
+    ctx.beginPath();
+    ctx.arc(fx + SIZE/2, fy + SIZE/2, SIZE/2 - 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    drawSnake(player, '#ff6b6b', '#cc4444');
+    drawSnake(ai, '#4ade80', '#22a855');
+  }
+
+  function drawSnake(snake, headColor, bodyColor) {
+    if (!snake.alive) { ctx.globalAlpha = 0.3; }
+
+    for (let i = snake.body.length - 1; i >= 0; i--) {
+      const seg = snake.body[i];
+      const x = seg.x * SIZE, y = seg.y * SIZE;
+      const pad = 1, r = 4;
+
+      if (i === 0) {
+        ctx.shadowColor = headColor;
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = headColor;
+        ctx.beginPath();
+        ctx.roundRect(x + pad, y + pad, SIZE - pad*2, SIZE - pad*2, r);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#fff';
+        const cx = x + SIZE/2, cy = y + SIZE/2;
+        const off = 2.5;
+        let e1, e2;
+        if (snake.dir === 'up') {
+          e1={x:cx-off,y:cy-off}; e2={x:cx+off,y:cy-off};
+        } else if (snake.dir === 'down') {
+          e1={x:cx-off,y:cy+off}; e2={x:cx+off,y:cy+off};
+        } else if (snake.dir === 'left') {
+          e1={x:cx-off,y:cy-off}; e2={x:cx-off,y:cy+off};
+        } else {
+          e1={x:cx+off,y:cy-off}; e2={x:cx+off,y:cy+off};
+        }
+        ctx.beginPath();
+        ctx.arc(e1.x, e1.y, 2, 0, 2 * Math.PI);
+        ctx.arc(e2.x, e2.y, 2, 0, 2 * Math.PI);
+        ctx.fill();
+      } else {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.roundRect(x + pad + 1, y + pad + 1, SIZE - pad*2 - 2, SIZE - pad*2 - 2, r - 1);
+        ctx.fill();
+      }
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r);
+    this.lineTo(x + w, y + h - r);
+    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    this.lineTo(x + r, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r);
+    this.lineTo(x, y + r);
+    this.quadraticCurveTo(x, y, x + r, y);
+    return this;
+  };
+
+  // ---- Start (paused) ----
+  endGame();
+  statusEl.textContent = '点击画布开始';
+  player = createSnake(4, 8, 'right');
+  ai = createSnake(11, 8, 'left');
+  food = { x: 8, y: 4 };
+  applySpeed(parseInt(speedSlider.value));
+  draw();
+</script>
+</body>
+</html>
